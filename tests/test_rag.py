@@ -30,7 +30,7 @@ def test_invalid_citation():
     assert result["status"]=="insufficient_evidence" and not result["citations"]
 
 def test_abstain_without_context(monkeypatch):
-    monkeypatch.setattr(rag,"search",lambda doc,body:{"results":[]})
+    monkeypatch.setattr(rag,"search",lambda doc,body,user:{"results":[]})
     def fail(*args):
         raise AssertionError("Must not call generator")
     monkeypatch.setattr(rag,"generate",fail)
@@ -42,7 +42,7 @@ def test_context_budget():
 
 def test_generation_failure(monkeypatch):
     import httpx
-    monkeypatch.setattr(rag,"search",lambda doc,body:{"results":ROWS})
+    monkeypatch.setattr(rag,"search",lambda doc,body,user:{"results":ROWS})
     def fail(*args):
         raise httpx.ConnectError("offline")
     monkeypatch.setattr(rag,"generate",fail)
