@@ -4,14 +4,16 @@ from contextlib import asynccontextmanager
 import psycopg
 from fastapi import FastAPI, HTTPException
 from app.documents import router, init_schema
+from app.rag import router as rag_router
 
 @asynccontextmanager
 async def lifespan(app):
     init_schema()
     yield
 
-app = FastAPI(title="Enterprise Knowledge Intelligence", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="Enterprise Knowledge Intelligence", version="0.3.0", lifespan=lifespan)
 app.include_router(router)
+app.include_router(rag_router)
 logger = logging.getLogger(__name__)
 
 def check_database():
