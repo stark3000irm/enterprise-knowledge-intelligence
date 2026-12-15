@@ -1,0 +1,26 @@
+name: Phase 2 validation
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  document-pipeline:
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_USER: eki
+      POSTGRES_PASSWORD: ci_ephemeral_only
+      POSTGRES_DB: eki
+      EMBEDDING_BACKEND: hash-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -v
+      - run: docker compose up --build -d
+      - run: curl --fail --retry 30 --retry-all-errors --retry-delay 2 http://localhost:8000/health/ready
+      - run: INTEGRATION_URL=http://localhost:8000 python -m pytest -v tests/test_documents.py
+      - if: always()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down -v

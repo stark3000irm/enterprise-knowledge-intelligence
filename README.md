@@ -1,11 +1,11 @@
 # Enterprise Knowledge Intelligence
 
-Independent V2 implementation of a document intelligence platform. Original local code has not been imported. AI-assisted implementation requires author review.
+Independent V2 implementation. Original local code not imported. AI-assisted code requires author review.
 
-## Phase 1
-FastAPI, PostgreSQL/pgvector, Docker Compose, health endpoints and CI. RAG, authentication, frontend and production deployment are future work.
+## Phase 1–2
+FastAPI, PostgreSQL/pgvector, Docker Compose, PDF ingestion, page-aware overlapping chunks, configurable embeddings and document-scoped cosine retrieval. No authentication yet: document IDs are not access control. Local development only.
 
-## Local setup
-Copy `.env.example` to `.env`, replace the development password, then run `docker compose up --build`. Visit http://localhost:8000/docs. `/health/live` checks the API; `/health/ready` checks database connectivity and pgvector availability. This is a local development configuration, not production hardened.
+## Run
+Copy .env.example to .env and change password. Install Ollama on host and pull nomic-embed-text (768 dimensions). Configure OLLAMA_URL if needed; container must reach the host service. Run docker compose up --build. Open http://localhost:8000/docs. POST /documents with multipart file; POST /documents/{document_id}/search with query and limit. PDFs limited to 10 MiB and 200 pages; scanned PDFs require future OCR support.
 
-Run `pip install -r requirements-dev.txt` and `python -m pytest` for unit tests. CI additionally checks a real pgvector database.
+CI uses deterministic hash-test embeddings to verify plumbing and isolation, not semantic quality. Real Ollama embeddings and retrieval quality remain unvalidated. Schema creation is startup-based; migrations and indexing are future work. Run pip install -r requirements-dev.txt and python -m pytest.
