@@ -21,7 +21,7 @@ def test_hash_embedding(monkeypatch):
 @pytest.mark.skipif(not os.getenv("INTEGRATION_URL"), reason="requires running database and API")
 def test_document_isolation():
     base = os.environ["INTEGRATION_URL"]
-    with httpx.Client(base_url=base, timeout=30) as client:
+    with httpx.Client(base_url=base, timeout=30, headers={"Authorization":"Bearer ci-editor"}) as client:
         ids=[]
         for text in ["optics lenses photons","finance accounting revenue"]:
             r=client.post("/documents",files={"file":("test.pdf",pdf_bytes(text),"application/pdf")})

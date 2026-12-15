@@ -2,13 +2,21 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from app.main import app
 from app import rag
+from app.security import principal, Principal
+import pytest
+
+@pytest.fixture(autouse=True)
+def auth():
+    app.dependency_overrides[principal]=lambda: Principal('test','editor')
+    yield
+    app.dependency_overrides.pop(principal,None)
 
 client=TestClient(app)
 DOC=uuid4()
 ROWS=[{"page":2,"ordinal":0,"content":"The lens focal length is 20 cm.","score":0.8}]
 
 def test_grounded_answer(monkeypatch):
-    monkeypatch.setattr(rag,"search",lambda doc,body:{"results":ROWS})
+    monkeypatch.setattr(rag,"search",lambda doc,body,user:{"results":ROWS})
     monkeypatch.setattr(rag,"generate",lambda q,s:rag.Generated(claims=[rag.Claim(text="20 cm",source_ids=[1])]))
     r=client.post(f"/documents/{DOC}/answer",json={"question":"Focal length?"})
     assert r.status_code==200

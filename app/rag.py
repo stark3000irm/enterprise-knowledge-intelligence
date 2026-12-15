@@ -3,9 +3,10 @@ import os
 import math
 from uuid import UUID
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel, Field, ValidationError, ConfigDict
 from app.documents import search, Search
+from app.security import Principal, principal
 
 router = APIRouter(prefix="/documents", tags=["answers"])
 ABSTAIN = "The retrieved document evidence is insufficient to answer this question."
@@ -63,8 +64,8 @@ def assemble(document_id, generated, sources):
     return {"document_id":document_id,"status":"answered","answer":answer,"citations":citations}
 
 @router.post("/{document_id}/answer")
-def answer(document_id:UUID, body:Question):
-    retrieved=search(document_id,Search(query=body.question,limit=body.limit))
+def answer(document_id:UUID, body:Question, user:Principal=Depends(principal)):
+    retrieved=search(document_id,Search(query=body.question,limit=body.limit),user)
     sources=select_context(retrieved["results"])
     if not sources:
         return assemble(document_id,Generated(claims=[]),[])

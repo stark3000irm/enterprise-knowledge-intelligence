@@ -12,3 +12,6 @@ CI uses deterministic hash-test embeddings to verify plumbing and isolation, not
 
 ## Phase 3: RAG answers
 Pull llama3.2:3b in Ollama. POST /documents/{document_id}/answer with {"question":"...","limit":5}. Context is document-scoped, score-filtered and bounded to 12,000 characters. Responses include page/chunk citations; invalid citation IDs or insufficient evidence cause abstention. RAG_MIN_SCORE defaults to 0.25 and requires calibration. GENERATION_MODEL defaults to llama3.2:3b. CI mocks generation and retrieval for contract tests; actual LLM accuracy, entailment, prompt-injection robustness and latency are not established. Citation ID validation is not factual verification. No authentication yet; do not expose to untrusted users.
+
+## Phase 4: access control
+Operator-provisioned bearer keys: generate a random key with python -c "import secrets; print(secrets.token_urlsafe(32))", then SHA-256 hash it. Set API_KEY_HASHES in .env to comma-separated name:role:hash entries. Roles admin/editor/reader; editors upload and grant/revoke read access to owned documents; admins can access all; readers access owned/shared documents only. Existing ownerless documents are admin-only. No keys configured means protected endpoints deny all requests. Use HTTPS outside localhost; key rotation is manual. This is not SSO or production identity management.

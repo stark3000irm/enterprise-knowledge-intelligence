@@ -1,6 +1,7 @@
 services:
   api:
     environment:
+      API_KEY_HASHES: ${API_KEY_HASHES:-}
       EMBEDDING_BACKEND: ${EMBEDDING_BACKEND:-ollama}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-nomic-embed-text}
       GENERATION_MODEL: ${GENERATION_MODEL:-llama3.2:3b}

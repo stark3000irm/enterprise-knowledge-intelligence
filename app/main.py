@@ -11,7 +11,7 @@ async def lifespan(app):
     init_schema()
     yield
 
-app = FastAPI(title="Enterprise Knowledge Intelligence", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="Enterprise Knowledge Intelligence", version="0.4.0", lifespan=lifespan)
 app.include_router(router)
 app.include_router(rag_router)
 logger = logging.getLogger(__name__)

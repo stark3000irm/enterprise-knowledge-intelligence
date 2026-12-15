@@ -7,8 +7,9 @@ import fitz
 import httpx
 import psycopg
 from psycopg.rows import dict_row
-from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
 from pydantic import BaseModel, Field
+from app.security import Principal, principal, editor, can_read
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 MAX_BYTES = 10 * 1024 * 1024
@@ -28,6 +29,8 @@ def init_schema():
             document_id uuid REFERENCES documents(id) ON DELETE CASCADE,
             ordinal integer NOT NULL, page integer NOT NULL, content text NOT NULL,
             embedding vector(768) NOT NULL, PRIMARY KEY(document_id, ordinal))""")
+        conn.execute("ALTER TABLE documents ADD COLUMN IF NOT EXISTS owner_name text")
+        conn.execute("""CREATE TABLE IF NOT EXISTS document_grants (document_id uuid REFERENCES documents(id) ON DELETE CASCADE, user_name text NOT NULL, PRIMARY KEY(document_id,user_name))""")
 
 def extract_chunks(data):
     result = []
@@ -77,7 +80,7 @@ def literal(v):
     return "[" + ",".join(str(float(x)) for x in v) + "]"
 
 @router.post("", status_code=201)
-def ingest(file: UploadFile = File(...)):
+def ingest(file: UploadFile = File(...), user: Principal = Depends(editor)):
     data = file.file.read(MAX_BYTES+1)
     if len(data) > MAX_BYTES:
         raise HTTPException(413, "PDF exceeds 10 MiB")
@@ -91,7 +94,7 @@ def ingest(file: UploadFile = File(...)):
         raise HTTPException(503, "Embedding service unavailable or incompatible")
     doc_id = uuid4()
     with connect() as conn:
-        conn.execute("INSERT INTO documents VALUES (%s,%s,%s)", (doc_id, file.filename or "document.pdf", model_id()))
+        conn.execute("INSERT INTO documents (id,filename,embedding_model,owner_name) VALUES (%s,%s,%s,%s)", (doc_id, file.filename or "document.pdf", model_id(),user.name))
         with conn.cursor() as cur:
             cur.executemany("INSERT INTO chunks VALUES (%s,%s,%s,%s,%s::vector)",
                 [(doc_id,i,page,text,literal(v)) for i,((page,text),v) in enumerate(zip(chunks,vectors))])
@@ -102,9 +105,9 @@ class Search(BaseModel):
     limit: int = Field(default=5,ge=1,le=20)
 
 @router.post("/{document_id}/search")
-def search(document_id: UUID, body: Search):
+def search(document_id: UUID, body: Search, user: Principal = Depends(principal)):
     with connect() as conn:
-        doc = conn.execute("SELECT embedding_model FROM documents WHERE id=%s",(document_id,)).fetchone()
+        doc = can_read(conn,document_id,user)
         if not doc:
             raise HTTPException(404,"Document not found")
         if doc["embedding_model"] != model_id():
@@ -117,3 +120,29 @@ def search(document_id: UUID, body: Search):
             FROM chunks WHERE document_id=%s ORDER BY embedding <=> %s::vector, ordinal LIMIT %s""",
             (v,document_id,v,body.limit)).fetchall()
     return {"document_id":document_id,"results":rows}
+
+@router.get("")
+def list_documents(user: Principal = Depends(principal)):
+    with connect() as conn:
+        return conn.execute("""SELECT d.id,d.filename FROM documents d WHERE %s='admin' OR d.owner_name=%s
+            OR EXISTS (SELECT 1 FROM document_grants g WHERE g.document_id=d.id AND g.user_name=%s)
+            ORDER BY d.filename,d.id""",(user.role,user.name,user.name)).fetchall()
+
+class Grant(BaseModel):
+    user_name: str = Field(min_length=1,max_length=100)
+
+@router.post("/{document_id}/grants",status_code=204)
+def grant(document_id:UUID, body:Grant, user:Principal=Depends(editor)):
+    with connect() as conn:
+        row=conn.execute("SELECT owner_name FROM documents WHERE id=%s",(document_id,)).fetchone()
+        if not row or (user.role!="admin" and row["owner_name"]!=user.name):
+            raise HTTPException(404,"Document not found")
+        conn.execute("INSERT INTO document_grants VALUES (%s,%s) ON CONFLICT DO NOTHING",(document_id,body.user_name))
+
+@router.delete("/{document_id}/grants/{user_name}",status_code=204)
+def revoke(document_id:UUID,user_name:str,user:Principal=Depends(editor)):
+    with connect() as conn:
+        row=conn.execute("SELECT owner_name FROM documents WHERE id=%s",(document_id,)).fetchone()
+        if not row or (user.role!="admin" and row["owner_name"]!=user.name):
+            raise HTTPException(404,"Document not found")
+        conn.execute("DELETE FROM document_grants WHERE document_id=%s AND user_name=%s",(document_id,user_name))

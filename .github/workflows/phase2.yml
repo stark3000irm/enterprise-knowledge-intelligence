@@ -17,6 +17,7 @@ jobs:
           python-version: '3.12'
       - run: pip install -r requirements-dev.txt
       - run: python -m pytest -v
+      - run: echo "API_KEY_HASHES=ci:editor:$(printf ci-editor | sha256sum | cut -d' ' -f1)" >> "$GITHUB_ENV"
       - run: docker compose up --build -d
       - run: curl --fail --retry 30 --retry-all-errors --retry-delay 2 http://localhost:8000/health/ready
       - run: INTEGRATION_URL=http://localhost:8000 python -m pytest -v tests/test_documents.py
