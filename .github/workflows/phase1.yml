@@ -1,0 +1,28 @@
+name: Phase 1 validation
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_USER: eki
+      POSTGRES_PASSWORD: ci_ephemeral_only
+      POSTGRES_DB: eki
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -v
+      - run: docker compose up --build -d
+      - name: Verify live API and real pgvector readiness
+        run: |
+          curl --fail --retry 30 --retry-all-errors --retry-delay 2 http://localhost:8000/health/live
+          curl --fail --retry 30 --retry-all-errors --retry-delay 2 http://localhost:8000/health/ready
+          docker compose exec -T db psql -U eki -d eki -v ON_ERROR_STOP=1 -c "SELECT '[1,2,3]'::vector <-> '[1,2,3]'::vector AS distance;"
+      - if: always()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down -v
