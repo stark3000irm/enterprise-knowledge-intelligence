@@ -1,0 +1,35 @@
+name: Phase 6 system validation
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  system:
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_USER: eki
+      POSTGRES_PASSWORD: ci_ephemeral_only
+      POSTGRES_DB: eki
+      EMBEDDING_BACKEND: hash-test
+      BENCHMARK_API_KEY: ci-editor
+      INTEGRATION_URL: http://localhost:8000
+      SECURITY_INTEGRATION: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements-dev.txt
+      - run: echo "API_KEY_HASHES=ci:editor:$(printf ci-editor | sha256sum | cut -d' ' -f1),reader:reader:$(printf ci-reader | sha256sum | cut -d' ' -f1)" >> "$GITHUB_ENV"
+      - run: docker compose up --build -d
+      - run: curl --fail --retry 30 --retry-all-errors --retry-delay 2 http://localhost:8000/health/ready
+      - run: curl --fail --retry 30 --retry-all-errors --retry-delay 2 http://localhost:8080/
+      - run: python -m pytest -v
+      - run: python scripts/benchmark.py | tee benchmark.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: retrieval-smoke
+          path: benchmark.json
+      - if: always()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down -v

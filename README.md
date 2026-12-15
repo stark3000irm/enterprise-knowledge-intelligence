@@ -15,3 +15,6 @@ Pull llama3.2:3b in Ollama. POST /documents/{document_id}/answer with {"question
 
 ## Phase 4: access control
 Operator-provisioned bearer keys: generate a random key with python -c "import secrets; print(secrets.token_urlsafe(32))", then SHA-256 hash it. Set API_KEY_HASHES in .env to comma-separated name:role:hash entries. Roles admin/editor/reader; editors upload and grant/revoke read access to owned documents; admins can access all; readers access owned/shared documents only. Existing ownerless documents are admin-only. No keys configured means protected endpoints deny all requests. Use HTTPS outside localhost; key rotation is manual. This is not SSO or production identity management.
+
+## Phases 5–6
+React/TypeScript workspace at http://localhost:8080 via nginx. Enter an operator-provisioned bearer key, upload PDF, select document and ask questions with expandable citations. Keys are held in memory, not browser storage. CI builds the UI and runs system smoke tests, access isolation and a synthetic retrieval benchmark. See docs/deployment.md and docs/evaluation.md. Cloud deployment, real-model quality evaluation, production hardening and author review remain outstanding. Frontend dependencies are pinned at top level but a lockfile is not yet committed.
