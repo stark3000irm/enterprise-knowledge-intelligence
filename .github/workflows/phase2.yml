@@ -7,17 +7,19 @@ jobs:
     runs-on: ubuntu-latest
     env:
       POSTGRES_USER: eki
-      POSTGRES_PASSWORD: ci_ephemeral_only
       POSTGRES_DB: eki
       EMBEDDING_BACKEND: hash-test
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - run: pip install -r requirements-dev.txt
       - run: python -m pytest -v
-      - run: echo "API_KEY_HASHES=ci:editor:$(printf ci-editor | sha256sum | cut -d' ' -f1)" >> "$GITHUB_ENV"
+      - name: Create disposable test credentials
+        run: python .github/ci_env.py
       - run: docker compose up --build -d
       - run: curl --fail --retry 30 --retry-all-errors --retry-delay 2 http://localhost:8000/health/ready
       - run: INTEGRATION_URL=http://localhost:8000 python -m pytest -v tests/test_documents.py

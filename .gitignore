@@ -1,7 +1,28 @@
+# Local configuration and private data
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.kdbx
+*.pdf
+*.dump
+*.sqlite*
+*.log
+*.sql.gz
+.npmrc
+secrets/
+uploads/
+backups/
+pgdata/
+data/
+# Build products
+.venv/
 __pycache__/
 .pytest_cache/
-.venv/
-*.pyc
+*.py[cod]
+node_modules/
+dist/
+.DS_Store

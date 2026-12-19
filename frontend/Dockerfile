@@ -1,8 +1,10 @@
 FROM node:22-alpine AS build
 WORKDIR /src
-COPY package.json tsconfig.json index.html ./
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY tsconfig.json index.html ./
 COPY src ./src
-RUN npm install --no-audit --no-fund && npm run build
+RUN npm run build
 FROM nginx:alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /src/dist /usr/share/nginx/html

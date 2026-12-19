@@ -9,8 +9,8 @@ def test_cross_user_access():
         doc.new_page().insert_text((72,72),"private optical specification")
         data=doc.tobytes()
     with httpx.Client(base_url=os.environ["INTEGRATION_URL"],timeout=30) as c:
-        a={"Authorization":"Bearer ci-editor"}
-        b={"Authorization":"Bearer ci-reader"}
+        a={"Authorization":"Bearer "+os.environ["BENCHMARK_API_KEY"]}
+        b={"Authorization":"Bearer "+os.environ["TEST_READER_KEY"]}
         r=c.post("/documents",headers=a,files={"file":("private.pdf",data)})
         assert r.status_code==201,r.text
         path="/documents/"+r.json()["document_id"]
